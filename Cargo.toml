@@ -16,7 +16,6 @@ hopilo-rich = { path = "crates/rich" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 thiserror = "2"
-anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }
 ulid = "1"
 sha2 = "0.10"

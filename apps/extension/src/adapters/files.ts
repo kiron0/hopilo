@@ -12,7 +12,8 @@ export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
 
 const FILE_LINK = /\/(files?|download|attachments?|uploads?)\/|\.(pdf|png|jpe?g|gif|webp|csv|txt|md|json|docx?|xlsx?|pptx?|zip)(\?|$)/i;
-const CHIP = "[data-testid*='file' i], [data-testid*='attachment' i], [class*='attachment' i], [class*='file-preview' i], [class*='file-thumbnail' i]";
+const GENERATED = "generated-image, single-image, [class*='generated-image' i], [data-testid*='generated' i]";
+const CHIP ="[data-testid*='file' i], [data-testid*='attachment' i], [class*='attachment' i], [class*='file-preview' i], [class*='file-thumbnail' i]";
 
 function baseName(url: string): string {
   try {
@@ -40,12 +41,13 @@ export function findFiles(message: Element): FileRef[] {
   };
 
   for (const img of Array.from(message.querySelectorAll("img"))) {
-    if (img.closest("button, svg, [role='button'], nav, header")) continue;
+    if (img.closest("svg, nav, header")) continue;
     const alt = (img.getAttribute("alt") ?? "").toLowerCase();
     if (/avatar|icon|logo|favicon|profile/.test(alt)) continue;
     const w = img.naturalWidth || img.width;
     const h = img.naturalHeight || img.height;
     if (w && h && (w < 48 || h < 48)) continue;
+    if (img.closest("button, [role='button']") && !img.closest(GENERATED) && !(w >= 48 && h >= 48)) continue;
     const src = img.currentSrc || img.src;
     if (!src || src.startsWith("data:image/svg")) continue;
     add({ name: img.getAttribute("alt")?.trim() || baseName(src) || `image-${out.length + 1}`, url: src });

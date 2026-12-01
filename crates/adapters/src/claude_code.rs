@@ -197,6 +197,7 @@ fn tool_result_text(content: Option<&Value>) -> String {
             .iter()
             .filter_map(|p| match p.get("type").and_then(Value::as_str) {
                 Some("text") => p.get("text").and_then(Value::as_str).map(str::to_string),
+                Some("image" | "document") => None,
                 Some(other) => Some(format!("[{other} content not recovered]")),
                 None => None,
             })
@@ -322,21 +323,15 @@ fn read_session(path: &Path) -> Result<Capture> {
                                 output,
                                 is_error: b.get("is_error").and_then(Value::as_bool).unwrap_or(false),
                             });
+                            for part in b.get("content").and_then(Value::as_array).into_iter().flatten() {
+                                if let Some(kind @ ("image" | "document")) = part.get("type").and_then(Value::as_str) {
+                                    recover_into(part, kind, "returned by a tool", &mut blocks, &mut t);
+                                }
+                            }
                         }
                         "image" | "document" => {
                             let kind = b["type"].as_str().unwrap_or("file");
-                            match recover_block_file(b, kind, t.files.len() + 1) {
-                                Some(f) => {
-                                    blocks.push(f.block());
-                                    t.files.push(f);
-                                }
-                                None => {
-                                    t.images += 1;
-                                    blocks.push(Block::Missing {
-                                        description: format!("{kind} shared in the conversation"),
-                                    });
-                                }
-                            }
+                            recover_into(b, kind, "shared in the conversation", &mut blocks, &mut t);
                         }
                         _ => {}
                     }
@@ -420,6 +415,19 @@ fn read_session(path: &Path) -> Result<Capture> {
         omitted: om,
     };
     Ok(Capture { source, messages, files: t.files })
+}
+
+fn recover_into(b: &Value, kind: &str, context: &str, blocks: &mut Vec<Block>, t: &mut Tally) {
+    match recover_block_file(b, kind, t.files.len() + 1) {
+        Some(f) => {
+            blocks.push(f.block());
+            t.files.push(f);
+        }
+        None => {
+            t.images += 1;
+            blocks.push(Block::Missing { description: format!("{kind} {context}") });
+        }
+    }
 }
 
 fn recover_block_file(b: &Value, kind: &str, n: usize) -> Option<hopilo_core::CapturedFile> {
@@ -513,6 +521,32 @@ mod tests {
         let blocks = &cap.messages[0].blocks;
         assert_eq!(blocks.iter().filter(|b| matches!(b, Block::File { .. })).count(), 2);
         assert_eq!(blocks.iter().filter(|b| matches!(b, Block::Missing { .. })).count(), 1);
+    }
+
+    #[test]
+    fn recovers_images_returned_inside_tool_results() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.jsonl");
+        let lines = [
+            serde_json::json!({ "type": "user", "cwd": "/work/x", "uuid": "u1",
+                "message": { "role": "user", "content": "Draw a logo" } }),
+            serde_json::json!({ "type": "assistant", "uuid": "a1",
+                "message": { "role": "assistant", "content": [{ "type": "tool_use", "id": "t1", "name": "generate_image", "input": {} }] } }),
+            serde_json::json!({ "type": "user", "uuid": "u2",
+                "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": [
+                    { "type": "text", "text": "Done" },
+                    { "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo=" } }
+                ] }] } }),
+        ];
+        let body: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        std::fs::write(&path, body).unwrap();
+
+        let cap = ClaudeCode.read(&path).unwrap();
+        assert_eq!(cap.files.len(), 1);
+        assert_eq!(cap.files[0].name, "image-1.png");
+        let all: String = cap.messages.iter().flat_map(|m| m.blocks.iter()).map(|b| b.plain_text()).collect();
+        assert!(all.contains("Done"));
+        assert!(!all.contains("not recovered"));
     }
 
     #[test]
