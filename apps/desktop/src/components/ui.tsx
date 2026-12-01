@@ -322,6 +322,7 @@ export function Modal({
   children,
   footer,
   wide,
+  full,
   dismissible = true,
 }: {
   open?: boolean;
@@ -330,6 +331,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode | ((close: () => void) => ReactNode);
   wide?: boolean;
+  /** Extra-wide dialog for viewers such as the file gallery. */
+  full?: boolean;
   dismissible?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -416,7 +419,7 @@ export function Modal({
           className={cx(
             "relative z-10 flex max-h-full w-full flex-col rounded-[22px] border border-line bg-surface shadow-pop outline-none",
             closing ? "modal-dialog-out" : "modal-dialog-in",
-            wide ? "max-w-3xl" : "max-w-lg"
+            full ? "max-w-5xl" : wide ? "max-w-3xl" : "max-w-lg"
           )}
         >
           <div className="flex items-center justify-between px-6 pt-5 pb-2">

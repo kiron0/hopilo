@@ -294,6 +294,11 @@ export const RefreshCw = ({ size = 18, className, style, ...rest }: IconProps) =
     <circle className="a" cx="12" cy="12" r="1.4" />
   </Icon>
 );
+export const RotateCw = make(["M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5"]);
+export const ZoomIn = make([c(11, 11, 6.5), "m16 16 4 4", "M11 8.5v5M8.5 11h5"], c(11, 11, 6.5));
+export const ZoomOut = make([c(11, 11, 6.5), "m16 16 4 4", "M8.5 11h5"], c(11, 11, 6.5));
+export const Play = make("M8 5.5v13l10.5-6.5z", "M8 5.5v13l10.5-6.5z");
+export const Pause = make(["M8.5 5.5v13", "M15.5 5.5v13"]);
 export const RotateCcw = make(["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"]);
 export const History = make(["M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9", "M4.5 4.5V9H9", "M12 8v4l3 2"], c(12, 12, 7.5));
 export const Power = make(["M12 3.5v8", "M7 6.5a7 7 0 1 0 10 0"]);

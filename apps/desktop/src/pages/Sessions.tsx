@@ -677,7 +677,7 @@ export function FilesTab({ files, sessionId }: { files: Attachment[]; sessionId:
           } catch (error) { setRemoveError(errorText(error)); }
           finally { setRemoving(false); }
         }} />}
-      {preview && <FilePreview file={preview} onClose={() => setPreview(null)} />}
+      {preview && <FilePreview file={preview} files={files} onClose={() => setPreview(null)} />}
       {infoFile && (
         <Modal
           title="File info"

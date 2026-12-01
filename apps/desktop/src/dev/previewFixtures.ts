@@ -15,7 +15,11 @@ function wav() {
   text(0, "RIFF"); view.setUint32(4, data.length - 8, true); text(8, "WAVEfmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, 16000, true);
   return data;
 }
+const scene = (label: string, from: string, to: string, w = 1200, h = 800) => bytes(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${from}'/><stop offset='1' stop-color='${to}'/></linearGradient></defs><rect width='${w}' height='${h}' fill='url(#g)'/><circle cx='${w * 0.72}' cy='${h * 0.3}' r='${h * 0.14}' fill='white' fill-opacity='.85'/><path d='M0 ${h * 0.78} L${w * 0.3} ${h * 0.48} L${w * 0.55} ${h * 0.7} L${w * 0.78} ${h * 0.52} L${w} ${h * 0.74} V${h} H0Z' fill='black' fill-opacity='.25'/><text x='48' y='${h - 48}' fill='white' font-family='sans-serif' font-size='44'>${label}</text></svg>`);
 export const previewFixtures = [
+  { sha256: "demo-gen-1", fileName: "generated-image-1.svg", mediaType: "image/svg+xml", data: scene("Generated · dawn", "#f97316", "#7c3aed") },
+  { sha256: "demo-gen-2", fileName: "generated-image-2.svg", mediaType: "image/svg+xml", data: scene("Generated · ocean", "#0ea5e9", "#1e3a8a") },
+  { sha256: "demo-gen-3", fileName: "portrait.svg", mediaType: "image/svg+xml", data: scene("Portrait", "#10b981", "#064e3b", 600, 900) },
   { sha256: "demo-markdown", fileName: "reader-demo.md", mediaType: "text/markdown", data: bytes(markdownSample) },
   { sha256: "demo-pdf", fileName: "example.pdf", mediaType: "application/pdf", data: pdf() },
   { sha256: "demo-html", fileName: "report.html", mediaType: "text/html", data: bytes("<!doctype html><style>body{background:#eef2ff;color:#312e81}h1{font-size:36px}</style><h1>Local HTML report</h1><p>Rendered inside Hopilo.</p><script>document.body.innerHTML='UNSAFE';</script><a href='https://example.com'>External link disabled</a>") },
