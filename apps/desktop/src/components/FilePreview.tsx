@@ -51,7 +51,8 @@ export function PreviewSkeleton() {
 
 export function FileThumbnail({ file, near, compact }: { file: Attachment; near: boolean; compact?: boolean }) {
   const kind = fileKind(file); const Glyph = fileGlyph(kind);
-  const supported = ["image", "pdf", "html", "video"].includes(kind) && file.size <= (kind === "video" ? 64 : 8) * 1024 * 1024;
+  // The gallery strip is too small for page or frame previews to read, so it only renders images.
+  const supported = (compact ? kind === "image" : ["image", "pdf", "html", "video"].includes(kind)) && file.size <= (kind === "video" ? 64 : 8) * 1024 * 1024;
   const enabled = near && supported;
   const preview = usePreview(file, enabled, true);
   const [decoded, setDecoded] = useState(""); const [failed, setFailed] = useState("");
@@ -80,9 +81,8 @@ const sameFile = (a: Attachment, b: Attachment) => a.id === b.id || (a.sha256 ==
 /** Kinds with no horizontal scrolling of their own, so a sideways trackpad swipe can change files. */
 const SWIPEABLE = new Set<FileKind>(["image", "audio", "video"]);
 
-function PreviewBody({ file, view, imgRef, interacting, onZoomToggle }: {
+function PreviewBody({ file, view, imgRef, interacting }: {
   file: Attachment; view: View; imgRef: React.RefObject<HTMLImageElement | null>; interacting: boolean;
-  onZoomToggle: (clientX: number, clientY: number) => void;
 }) {
   const kind = fileKind(file); const preview = usePreview(file, true, false); const [mediaError, setMediaError] = useState(false);
   const [decoded, setDecoded] = useState("");
@@ -97,7 +97,6 @@ function PreviewBody({ file, view, imgRef, interacting, onZoomToggle }: {
     {kind === "image" && preview.url && <img ref={imgRef} src={preview.url} alt={file.fileName} draggable={false}
       className={cx("max-h-full max-w-full select-none object-contain", view.scale > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in")}
       style={{ transform: `translate(${view.x}px, ${view.y}px) rotate(${view.rot}deg) scale(${view.scale * view.fit})`, transition: interacting ? "none" : "transform 180ms cubic-bezier(0.16, 1, 0.3, 1)" }}
-      onDoubleClick={(e) => onZoomToggle(e.clientX, e.clientY)}
       onLoad={() => setDecoded(preview.url)} onError={() => setMediaError(true)} />}
     {kind === "pdf" && preview.url && <Suspense fallback={<PreviewSkeleton />}><PdfPreview url={preview.url} /></Suspense>}
     {kind === "html" && preview.text && <iframe title={`HTML preview: ${file.fileName}`} sandbox="" referrerPolicy="no-referrer" srcDoc={preview.text} onLoad={() => setDecoded(preview.text)} className="h-full w-full border-0 bg-white" />}
@@ -160,10 +159,10 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
     return { ...v, scale, x: clamp(v.x, -mx, mx), y: clamp(v.y, -my, my) };
   }, []);
 
-  /** Zooms by `factor` keeping the point under the cursor (or the centre) still. */
-  const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
+  /** Zooms to `target(view)` keeping the point under the cursor (or the centre) still. */
+  const zoomWith = useCallback((target: (v: View) => number, clientX?: number, clientY?: number) => {
     setView((v) => {
-      const scale = clamp(v.scale * factor, 1, MAX_ZOOM);
+      const scale = clamp(target(v), 1, MAX_ZOOM);
       if (scale === v.scale) return v;
       let px = 0; let py = 0;
       const stage = stageRef.current;
@@ -175,6 +174,7 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
       return clampView({ ...v, scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k });
     });
   }, [clampView]);
+  const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => zoomWith((v) => v.scale * factor, clientX, clientY), [zoomWith]);
 
   const toggleZoom = useCallback((clientX: number, clientY: number) => {
     if (live.current.view.scale > 1) setView((v) => ({ ...v, scale: 1, x: 0, y: 0 }));
@@ -236,9 +236,24 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
       acc += e.deltaX;
       if (Math.abs(acc) > 80) { locked = true; acc = 0; setPlaying(false); go(at + (e.deltaX > 0 ? 1 : -1)); }
     };
+    // WebKit, which Tauri uses on macOS, reports a trackpad pinch as gesture events rather than ⌘/Ctrl + wheel.
+    let pinchFrom = 1;
+    const onGestureStart = (e: Event) => { e.preventDefault(); pinchFrom = live.current.view.scale; };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      if (live.current.kind !== "image" || !g.scale) return;
+      // `scale` is relative to the gesture start, so zoom to an absolute target.
+      zoomWith(() => pinchFrom * g.scale, g.clientX, g.clientY);
+    };
     stage.addEventListener("wheel", onWheel, { passive: false });
-    return () => { stage.removeEventListener("wheel", onWheel); clearTimeout(idle); };
-  }, [go, zoomAt, clampView]);
+    stage.addEventListener("gesturestart", onGestureStart);
+    stage.addEventListener("gesturechange", onGestureChange);
+    return () => {
+      stage.removeEventListener("wheel", onWheel); stage.removeEventListener("gesturestart", onGestureStart);
+      stage.removeEventListener("gesturechange", onGestureChange); clearTimeout(idle);
+    };
+  }, [go, zoomAt, zoomWith, clampView]);
 
   // Slideshow over the images in the list, wrapping at the end.
   useEffect(() => {
@@ -275,10 +290,10 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, select, textarea, video, audio, [data-no-swipe]")) return;
     const image = live.current.kind === "image";
-    // Mouse drags only act on images; elsewhere they keep selecting text and scrolling PDFs.
-    if (e.pointerType === "mouse" && !image) return;
+    // A mouse only drags to pan a zoomed image; browsing uses the arrows, keys or trackpad,
+    // and text and PDFs keep their own selection and scrolling.
+    if (e.pointerType === "mouse" && !(image && live.current.view.scale > 1)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (image) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already released */ } }
     setPlaying(false);
     if (pointers.current.size === 2 && image) {
       gesture.current = { mode: "pinch", axis: null, startX: 0, startY: 0, t0: performance.now(), view0: live.current.view, dist0: distance(), moved: true, dx: 0 };
@@ -302,7 +317,11 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
       return;
     }
     const dx = e.clientX - g.startX; const dy = e.clientY - g.startY;
-    if (!g.moved && Math.hypot(dx, dy) > 8) { g.moved = true; setInteracting(true); }
+    if (!g.moved && Math.hypot(dx, dy) > 8) {
+      g.moved = true; setInteracting(true);
+      // Capture only once it is a drag, so clicks and double-clicks still reach their targets.
+      if (live.current.kind === "image") { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already released */ } }
+    }
     if (g.mode === "pan") { setView(clampView({ ...g.view0, x: g.view0.x + dx, y: g.view0.y + dy })); return; }
     if (!g.axis && g.moved) g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
     if (g.axis !== "x" || live.current.count < 2) return;
@@ -342,7 +361,7 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
   const many = count > 1;
   const image = kind === "image";
   const zoomed = view.scale > 1;
-  return <Modal title={`Preview · ${current.fileName}`} wide full={many} onClose={onClose}>
+  return <Modal title={current.fileName} wide full={many} onClose={onClose}>
     <div className="flex flex-col gap-2.5">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 text-[12px] text-muted">
@@ -352,23 +371,24 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
         <div className="flex items-center gap-0.5">
           {image && <>
             <IconButton label="Zoom out (−)" disabled={!zoomed} onClick={() => zoomAt(0.8)} className="disabled:opacity-40"><ZoomOut size={16} /></IconButton>
-            <button type="button" title="Reset zoom (0)" aria-label="Reset zoom" onClick={() => setView((v) => ({ ...v, scale: 1, x: 0, y: 0 }))}
+            <button type="button" title="Reset zoom (0). Pinch, ⌘-scroll or double-click to zoom" aria-label="Reset zoom" onClick={() => setView((v) => ({ ...v, scale: 1, x: 0, y: 0 }))}
               className="h-8 min-w-12 rounded-xl px-1.5 font-mono text-[11.5px] tabular-nums text-muted transition-colors hover:bg-surface-3 hover:text-ink">{Math.round(view.scale * 100)}%</button>
             <IconButton label="Zoom in (+)" disabled={view.scale >= MAX_ZOOM} onClick={() => zoomAt(1.25)} className="disabled:opacity-40"><ZoomIn size={16} /></IconButton>
             <IconButton label="Rotate (R)" onClick={rotate}><RotateCw size={16} /></IconButton>
           </>}
-          {imageIndexes.length > 1 && <IconButton label={playing ? "Pause slideshow" : "Play slideshow"} aria-pressed={playing} onClick={() => setPlaying((p) => !p)} className={cx(playing && "bg-accent/10 text-accent")}>{playing ? <Pause size={16} /> : <Play size={16} />}</IconButton>}
+          {image && imageIndexes.length > 1 && <IconButton label={playing ? "Pause slideshow" : "Play slideshow"} aria-pressed={playing} onClick={() => setPlaying((p) => !p)} className={cx(playing && "bg-accent/10 text-accent")}>{playing ? <Pause size={16} /> : <Play size={16} />}</IconButton>}
           <IconButton label="Download" onClick={() => { void saveFileAs(current.sha256, current.fileName); }}><Download size={16} /></IconButton>
         </div>
       </div>
       <div ref={stageRef} aria-label={`File preview: ${current.fileName}`} aria-roledescription={many ? "carousel" : undefined}
-        className={cx("relative h-[65vh] min-h-60 overflow-hidden rounded-xl bg-surface-2", many && "h-[58vh]")}
+        className={cx("relative min-h-44 overflow-hidden rounded-xl bg-surface-2", many ? "h-[min(62vh,calc(100vh-17rem))]" : "h-[min(65vh,calc(100vh-12rem))]")}
         style={{ touchAction: image ? "none" : "pan-y" }}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}
+        onDoubleClick={(e) => { if (image && imgRef.current?.contains(e.target as Node)) toggleZoom(e.clientX, e.clientY); }}>
         <div key={`${current.id}:${index}`}
           className={cx("relative flex h-full w-full flex-col items-center justify-center p-2", image ? "overflow-hidden" : "overflow-auto", dir === "next" && "gallery-in-next", dir === "prev" && "gallery-in-prev")}
           style={{ transform: drag ? `translateX(${drag}px)` : undefined, transition: drag && interacting ? "none" : "transform 220ms cubic-bezier(0.16, 1, 0.3, 1)" }}>
-          <PreviewBody file={current} view={view} imgRef={imgRef} interacting={interacting} onZoomToggle={toggleZoom} />
+          <PreviewBody file={current} view={view} imgRef={imgRef} interacting={interacting} />
         </div>
         {many && <>
           <button type="button" aria-label="Previous file" title="Previous (←)" disabled={index === 0} onClick={() => { setPlaying(false); go(index - 1); }}
@@ -385,9 +405,7 @@ export function FilePreview({ file, files, onClose }: { file: Attachment; files?
           <span className="absolute left-1 top-1 rounded bg-black/60 px-1 font-mono text-[9.5px] leading-[14px] text-white tabular-nums">{i + 1}</span>
         </button>)}
       </div>}
-      <p className="text-[11.5px] text-faint">
-        {many && "← → or swipe to browse · "}{image ? "Pinch, ⌘-scroll or double-click to zoom · drag to pan · R to rotate" : kind === "html" ? "Local preview. Scripts, forms, external links and network resources are disabled." : many ? "Home / End jump to first and last" : ""}
-      </p>
+      {kind === "html" && <p className="text-[11.5px] text-faint">Local preview. Scripts, forms, external links and network resources are disabled.</p>}
     </div>
   </Modal>;
 }
