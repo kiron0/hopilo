@@ -195,6 +195,9 @@ fn browser_draft_honors_file_exclusions_and_custom_secret_rules() {
     assert!(draft["result"]["findings"].as_u64().unwrap() > 0, "custom keyword is scanned");
     assert!(!text.contains("InternalProject"), "drafts are redacted by default");
     assert!(draft["result"]["redacted"].as_u64().unwrap() > 0);
+    let secrets = draft["result"]["secrets"].as_array().unwrap();
+    assert!(!secrets.is_empty());
+    assert!(secrets.iter().all(|f| !f["preview"].as_str().unwrap().contains("InternalProject")));
     let raw = h.handle(&json!({ "type": "session.getDraft", "ids": [id], "level": "full", "redact": false }));
     assert!(raw["result"]["text"].as_str().unwrap().contains("InternalProject"));
     assert_eq!(raw["result"]["redacted"], 0);
@@ -216,4 +219,16 @@ fn firefox_caller_checks_allowlist_and_sanitizes_origin() {
     let allowed = vec![DEFAULT_EXTENSION_ID.to_string(), "custom-ff@example.org".to_string()];
     assert!(caller_allowed(&["/path/host.json".into(), "custom-ff@example.org".into()], &allowed));
     assert!(!origin_allowed(&format!("chrome-extension://{DEFAULT_EXTENSION_ID}/extra"), &allowed));
+}
+
+#[test]
+fn never_share_sessions_are_not_listed_or_drafted() {
+    let (_d, mut h) = host();
+    let sid = h.handle(&capture_req("claude", "complete"))["result"]["sourceId"].as_str().unwrap().to_string();
+    let patch = hopilo_database::SessionPatch { no_share: Some(true), ..Default::default() };
+    h.store.update_session(&sid, &patch).unwrap();
+    let list = h.handle(&json!({ "type": "session.list", "requestId": "l" }));
+    assert!(list["result"].as_array().unwrap().iter().all(|r| r["id"] != sid.as_str()));
+    let resp = h.handle(&json!({ "type": "session.getDraft", "requestId": "p", "ids": [sid] }));
+    assert_eq!(resp["error"]["code"], "not_found");
 }

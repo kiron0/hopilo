@@ -1,7 +1,7 @@
 export const HOST_NAME = "dev.hopilo.host";
 export const PROTOCOL = "2";
 
-export type Provider = "claude" | "gemini" | "deepseek" | "grok" | "perplexity";
+export type Provider = "claude" | "chatgpt" | "gemini" | "deepseek" | "grok" | "perplexity";
 export type Level = "balanced" | "full" | "minimal";
 
 export interface CapturedMessage {
@@ -39,6 +39,13 @@ export interface SessionSummary {
   pinned: boolean;
 }
 
+export interface SecretFinding {
+  kind: string;
+  preview: string;
+  count: number;
+  location: string;
+}
+
 export interface Draft {
   ids: string[];
   title: string;
@@ -46,6 +53,7 @@ export interface Draft {
   tokenEstimate: number;
   findings: number;
   redacted?: number;
+  secrets?: SecretFinding[];
   missing: number;
   attachManually: string[];
 }

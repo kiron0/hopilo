@@ -21,6 +21,7 @@ pub struct SessionQuery {
     pub since: Option<String>,
     pub project_roots: Option<Vec<String>>,
     pub rows_only: bool,
+    pub shareable_only: bool,
 }
 
 impl Default for SessionQuery {
@@ -41,6 +42,7 @@ impl Default for SessionQuery {
             since: None,
             project_roots: None,
             rows_only: false,
+            shareable_only: false,
         }
     }
 }
@@ -112,6 +114,9 @@ impl Store {
             "with-files" => predicates.push("file_count > 0".into()),
             "without-files" => predicates.push("file_count = 0".into()),
             _ => {}
+        }
+        if query.shareable_only {
+            predicates.push("no_share = 0".into());
         }
         if query.hide_unanswered {
             predicates.push("NOT (kind = 'local-agent' AND reply_count = 0)".into());

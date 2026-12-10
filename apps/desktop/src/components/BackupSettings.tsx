@@ -44,7 +44,13 @@ export function BackupSettings() {
     {path && <div className="space-y-2 rounded-xl border border-line p-3">
       <p className="break-all text-[12px] text-muted">{path}</p>
       <div className="flex flex-wrap gap-2"><Button disabled={!password || busy} onClick={() => void run(async () => { setReport(await api.verifyBackup(path, password)); })}>Verify backup</Button>
+        <Button disabled={!report || busy} onClick={() => void run(async () => {
+          const merged = await api.mergeBackup(path, password);
+          invalidateQuery(); useApp.getState().bump();
+          setMessage(`Merged · ${merged.added} new session${merged.added === 1 ? "" : "s"} added · ${merged.skipped} already here · ${merged.files} file${merged.files === 1 ? "" : "s"}`);
+        })}>Merge into this library</Button>
         <Button variant="danger" disabled={!report || busy} onClick={() => setConfirmRestore(true)}>Restore verified backup…</Button></div>
+      <p className="text-[12px] text-faint">Merge adds sessions from another Mac's backup without replacing anything here. Point both Macs' scheduled backups at a synced folder, such as iCloud Drive, to move sessions between them.</p>
       {report && <p role="status" className="text-[12px] text-success">Verified · {report.sessions} sessions · {report.files} files · created {relativeTime(report.createdAt)}</p>}
     </div>}
     <div className="space-y-3 border-t border-line pt-4">

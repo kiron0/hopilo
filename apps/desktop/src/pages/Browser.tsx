@@ -10,7 +10,7 @@ import { AlertDialog, Badge, Button, Card, Checkbox, ErrorNote, ProviderChip, Se
 import { BrowserHeader } from "../components/BrowserHeader";
 import { RouteSkeleton } from "../components/Skeletons";
 
-const WEB = ["claude", "gemini", "deepseek", "grok", "perplexity"];
+const WEB = ["claude", "chatgpt", "gemini", "deepseek", "grok", "perplexity"];
 const EXPERIMENTAL = new Set(["deepseek", "grok", "perplexity"]);
 
 function Step({ n, title, children, done }: { n: number; title: string; children: React.ReactNode; done?: boolean }) {

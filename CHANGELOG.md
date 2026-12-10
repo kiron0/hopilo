@@ -4,7 +4,19 @@ All notable changes to Hopilo will be documented in this file.
 
 ## 0.1.7
 
+### Added
+
+- **ChatGPT capture**: The browser extension now captures and inserts drafts on chatgpt.com and chat.openai.com, including code blocks, links and attached images.
+- **Never share a session**: A **Private** toggle on each session keeps it out of agent access (`hopilo` CLI and MCP) and the browser extension. Private sessions show a lock in the list.
+- **Merge backups from another Mac**: **Settings › Backup & storage › Merge into this library** adds sessions from a verified encrypted backup without replacing anything. Sessions already present are skipped; pin, tag and private flags carry over; local file paths from the other machine are dropped. Point both Macs' scheduled backups at a synced folder to move sessions between them.
+- **Review secrets before inserting**: The extension popup has a **Redact secrets** switch (on by default) and shows each detected secret, masked, before a draft goes into the page.
+
 ### Security
+
+- **Rust dependency updates**: `serde_json` 1.0.157, `url` 2.5.9, `cookie` 0.18.3, `rusqlite` 0.44 (bundled SQLite with the fix for CVE-2026-119375) and `zip` 9 (fixes RUSTSEC-2026-0367, -0368, -0369, -0429, -0545, -0548).
+- **Per-window command access**: The Quick Panel and welcome windows can call only the commands they use; everything else is limited to the main window.
+- **Pinned CI actions**: Every GitHub Action is pinned to a commit SHA. CI now fails on npm advisories and on unsound or yanked Rust crates.
+- **Windows code signing**: Release builds sign the Windows installer when the `WINDOWS_CERTIFICATE` and `WINDOWS_CERTIFICATE_PASSWORD` secrets are set.
 
 - **Browser extension drafts are redacted**: Drafts inserted from the extension popup or by dropping a session onto a supported chat page now apply the built-in and custom redaction rules by default, matching desktop copies. The popup reports how many secrets were redacted.
 - **Dependency updates**: DOMPurify 3.5 (fixes GHSA-qm7q-q8h9-jg8q and a SAFE_FOR_TEMPLATES bypass) and KaTeX 0.18 (fixes GHSA-238p-pmpm-9mq7).

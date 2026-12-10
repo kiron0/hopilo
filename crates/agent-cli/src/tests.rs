@@ -290,3 +290,14 @@ fn enabled_access_defaults_to_every_visible_session() {
     assert_eq!(handoff(&store, &[lib.ids[0].clone()], ContextLevel::Full).unwrap_err().code, "not_found");
     assert!(handoff(&store, &[lib.ids[1].clone()], ContextLevel::Full).is_ok());
 }
+
+#[test]
+fn never_share_sessions_are_invisible_to_agents() {
+    let lib = library();
+    let patch = hopilo_database::SessionPatch { no_share: Some(true), ..Default::default() };
+    Store::open(lib.dir.path()).unwrap().update_session(&lib.ids[0], &patch).unwrap();
+    let store = lib.reader();
+    assert_eq!(titles(&search(&store, None, "", None).unwrap()), vec!["Web build"]);
+    let e = handoff(&store, std::slice::from_ref(&lib.ids[0]), ContextLevel::Full).unwrap_err();
+    assert_eq!(e.code, "not_found");
+}

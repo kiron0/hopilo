@@ -417,9 +417,9 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         include_bytes!("../icons/32x32.png")
     };
     let icon = tauri::image::Image::from_bytes(icon_bytes)?;
-    TrayIconBuilder::with_id("hopilo")
-        .icon(icon)
-        .icon_as_template(cfg!(target_os = "macos"))
+    let builder = TrayIconBuilder::with_id("hopilo");
+    let builder = if cfg!(target_os = "macos") { builder.icon_templated(icon) } else { builder.icon(icon) };
+    builder
         .tooltip("Hopilo")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -590,6 +590,7 @@ pub fn run() {
             backups::create_backup,
             backups::verify_backup,
             backups::restore_backup,
+            backups::merge_backup,
             backups::unlock_backup_schedule,
             backups::lock_backup_schedule,
             handoff::preview_handoff,

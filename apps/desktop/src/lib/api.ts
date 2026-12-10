@@ -90,6 +90,7 @@ export interface SessionRow {
   captureStatus: CaptureStatus;
   messageCount: number;
   replyCount: number;
+  noShare: boolean;
   tokenEstimate: number;
   missingCount: number;
   fileCount: number;
@@ -110,7 +111,7 @@ export interface SessionDetail {
 export interface SessionQuery {
   q?: string; filter?: string; provider?: string; model?: string; folder?: string;
   resource?: string; hideUnanswered?: boolean; offset?: number; limit?: number;
-  ids?: string[]; exclude?: string[]; searchProviders?: string[]; since?: string; rowsOnly?: boolean;
+  ids?: string[]; exclude?: string[]; searchProviders?: string[]; since?: string; rowsOnly?: boolean; shareableOnly?: boolean;
 }
 export interface SessionPage {
   providerCounts: Record<string, number>; rows: SessionRow[]; total: number; offset: number; providers: string[]; models: string[]; folders: string[];
@@ -369,6 +370,7 @@ export const api = {
   backupStatus: () => invoke<BackupStatus>("backup_status"),
   createBackup: (path: string, password: string) => invoke<BackupReport>("create_backup", { path, password }),
   verifyBackup: (path: string, password: string) => invoke<BackupReport>("verify_backup", { path, password }),
+  mergeBackup: (path: string, password: string) => invoke<{ added: number; skipped: number; files: number }>("merge_backup", { path, password }),
   restoreBackup: (path: string, password: string) => invoke<{ report: BackupReport; recoveryPath: string }>("restore_backup", { path, password }),
   unlockBackupSchedule: (directory: string, hours: number, password: string) => invoke<void>("unlock_backup_schedule", { directory, hours, password }),
   lockBackupSchedule: () => invoke<void>("lock_backup_schedule"),
@@ -383,7 +385,7 @@ export const api = {
   listHiddenSessions: () => invoke<SessionRow[]>("list_hidden_sessions"),
   restoreSession: (id: string) => invoke<void>("restore_session", { id }),
   getSession: (id: string) => invoke<SessionDetail>("get_session", { id }),
-  updateSession: (id: string, patch: { title?: string; pinned?: boolean; tags?: string[] }) => invoke<void>("update_session", { id, patch }),
+  updateSession: (id: string, patch: { title?: string; pinned?: boolean; tags?: string[]; noShare?: boolean }) => invoke<void>("update_session", { id, patch }),
 
   removeSession: (id: string) => invoke<void>("remove_session", { id }),
 

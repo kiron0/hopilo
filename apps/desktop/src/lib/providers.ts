@@ -16,6 +16,7 @@ const AGENT_HINT = "Start a new session in the project folder and paste as your 
 
 export const PROVIDERS: Provider[] = [
   { id: "claude", label: "Claude", kind: "chat", color: "#d97757", capture: "export", url: "https://claude.ai/new", hint: CHAT_HINT },
+  { id: "chatgpt", label: "ChatGPT", kind: "chat", color: "#10a37f", capture: "export", url: "https://chatgpt.com/", hint: CHAT_HINT },
   { id: "gemini", label: "Gemini", kind: "chat", color: "#4285f4", capture: "paste", url: "https://gemini.google.com/app", hint: CHAT_HINT },
   { id: "grok", label: "Grok", kind: "chat", color: "#5b6170", capture: "paste", url: "https://grok.com/", hint: CHAT_HINT },
   { id: "deepseek", label: "DeepSeek", kind: "chat", color: "#4d6bfe", capture: "paste", url: "https://chat.deepseek.com/", hint: CHAT_HINT },

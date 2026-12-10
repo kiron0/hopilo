@@ -12,6 +12,10 @@
     "core:window:allow-hide",
     "autostart:allow-enable",
     "autostart:allow-disable",
-    "autostart:allow-is-enabled"
+    "autostart:allow-is-enabled",
+    "allow-get-settings",
+    "allow-set-setting",
+    "allow-app-ready",
+    "allow-finish-welcome"
   ]
 }

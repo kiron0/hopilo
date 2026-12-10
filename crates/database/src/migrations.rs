@@ -242,6 +242,9 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX IF NOT EXISTS sources_hidden_model ON sources(hidden, COALESCE(NULLIF(trim(model), ''), '__unknown'));
     ANALYZE;
     "#,
+    r#"
+    ALTER TABLE sources ADD COLUMN no_share INTEGER NOT NULL DEFAULT 0;
+    "#,
 ];
 
 pub fn latest() -> usize {

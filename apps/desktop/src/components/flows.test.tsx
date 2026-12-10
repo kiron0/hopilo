@@ -160,7 +160,7 @@ describe("GPU lifecycle flow", () => {
 describe("library selection flow", () => {
   it("retains cross-page selections while paging controls remain available", async () => {
     const rows = Array.from({ length: 21 }, (_, i) => ({ id: `s${i}`, kind: "manual", provider: "manual", title: `Session ${i}`, origin: null, project: null, model: null,
-      updatedAt: "2026-11-08T00:00:00Z", captureStatus: "complete" as const, messageCount: 2, replyCount: 1, tokenEstimate: 10,
+      updatedAt: "2026-11-08T00:00:00Z", captureStatus: "complete" as const, messageCount: 2, replyCount: 1, noShare: false, tokenEstimate: 10,
       missingCount: 0, fileCount: 0, pinned: false, tags: [], lastCopiedAt: null }));
     useApp.setState({ route: { page: "sessions" }, listView: { q: "", filter: "all", provider: "all", model: "all", resource: "all", page: 0, selected: [], limit: 10, hideUnanswered: false } });
     vi.spyOn(api, "syncSessions").mockResolvedValue({ added: 0, updated: 0, failed: 0, found: 0, busy: false });

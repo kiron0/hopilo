@@ -9,7 +9,7 @@
       @font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 800; font-display: block; }
       :root {
         --window: #ecebf2; --canvas: rgb(246 245 249 / 0.8); --surface: #fff; --card: rgb(255 255 255 / 0.84); --surface-2: #f7f7fa; --surface-3: #eeeef3;
-        --border: #e2e5ea; --border-strong: #cfd3db; --text: #0f1218; --muted: #3c4250; --faint: #7d8494;
+        --border: #e2e5ea; --border-strong: #cfd3db; --text: #0f1218; --muted: #3c4250; --faint: #646b7a;
         --accent: #5a63ff; --accent-soft: #ecedff; --grad-a: #5a63ff; --grad-b: #7b4fe0;
         --ok: #12875a; --ok-soft: #e1f5ec; --warn: #a35900; --warn-soft: #fdf1df; --err: #c4253a; --err-soft: #fde6ea;
         --elev-card: 0 24px 60px rgb(15 18 24 / 0.06);
@@ -49,7 +49,7 @@
       header img { width: 28px; height: 28px; filter: drop-shadow(0 3px 6px rgb(40 30 120 / 0.25)); }
       header b { flex: 1; font: 600 16px/1 var(--display); letter-spacing: -0.025em; }
       .conn { display: flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 99px; background: var(--card);
-        box-shadow: var(--elev-item); font: 10.5px/1.4 var(--mono); color: var(--faint); }
+        box-shadow: var(--elev-item); font: 11px/1.4 var(--mono); color: var(--faint); }
       #conn { width: 7px; height: 7px; border-radius: 99px; background: var(--faint); }
       #conn[data-state="on"] { background: var(--ok); }
       #conn[data-state="off"] { background: var(--err); }
@@ -57,7 +57,7 @@
       .content { margin-bottom: 8px; padding: 6px; border: 1px solid var(--border); border-radius: 16px; background: var(--canvas); box-shadow: var(--elev-card); }
       section { padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--elev-item); }
       section + section { margin-top: 6px; }
-      h2 { margin: 0 0 6px; font: 500 10.5px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+      h2 { margin: 0 0 6px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
       p { margin: 0; color: var(--muted); font-size: 12.5px; }
       b { font-weight: 600; }
       button, a[href], summary { font: inherit; cursor: pointer; }
@@ -75,7 +75,7 @@
       .pack:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); color: var(--text); }
       .pack[aria-current="true"] { background: var(--surface); color: var(--text); box-shadow: var(--elev-item); }
       .pack .t { display: block; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .pack .m { display: block; font: 10.5px/1.5 var(--mono); color: var(--faint); }
+      .pack .m { display: block; font: 11px/1.5 var(--mono); color: var(--faint); }
       .empty { padding: 8px 10px; color: var(--faint); }
       .seg { display: flex; margin-top: 10px; padding: 2px; border-radius: 99px; background: color-mix(in oklab, var(--surface-3) 70%, transparent); border: 1px solid var(--border); }
       .seg label { flex: 1; text-align: center; height: 28px; line-height: 28px; border-radius: 99px; font-size: 12.5px; font-weight: 500; color: var(--muted); cursor: pointer; }
@@ -100,6 +100,18 @@
       .pack .txt { min-width: 0; flex: 1; }
       footer { display: flex; align-items: center; gap: 6px; }
       footer .i { width: 13px; height: 13px; }
+      .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+      .check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+      .check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+      #review { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); }
+      #review p { color: inherit; font-weight: 500; }
+      .findings { margin: 6px 0 0; max-height: 120px; }
+      .findings li { display: flex; gap: 8px; justify-content: space-between; font-size: 12px; color: var(--text); }
+      .findings code { color: var(--muted); }
+      .row { display: flex; gap: 6px; }
+      .row .primary { flex: 1; }
+      .ghost { margin-top: 12px; height: 36px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--text); font-weight: 500; }
+      .ghost:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       [hidden] { display: none !important; }
     </style>
   </head>
@@ -133,6 +145,15 @@
                 <label><input type="radio" name="level" value="minimal" />Minimal</label>
                 <label><input type="radio" name="level" value="balanced" checked />Balanced</label>
                 <label><input type="radio" name="level" value="full" />Full</label>
+              </div>
+              <label class="check"><input id="redact" type="checkbox" checked />Redact secrets before inserting</label>
+              <div id="review" hidden>
+                <p id="review-title"></p>
+                <ul id="review-list" class="findings"></ul>
+                <div class="row">
+                  <button id="review-cancel" class="ghost" type="button">Cancel</button>
+                  <button id="review-confirm" class="primary" type="button">Insert anyway</button>
+                </div>
               </div>
               <button id="insert" class="primary" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="duo" d="M20.5 3.5 3.5 10.6l6.8 2.6 2.6 6.8z"/><path d="M20.5 3.5 3.5 10.6l6.8 2.6 2.6 6.8z"/><path d="M10.3 13.2 20.5 3.5"/></svg><span id="insert-label">Insert as draft</span></button>
             </div>

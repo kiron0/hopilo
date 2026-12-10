@@ -30,6 +30,7 @@ import {
   ToolsIcon,
   Trash2,
   X,
+  Lock,
 } from "../components/Icons";
 import { api, errorText, type Attachment, type SessionRow } from "../lib/api";
 import { pickFiles, saveFileAs } from "../lib/actions";
@@ -88,6 +89,44 @@ export async function setPinned(id: string, pinned: boolean, title: string) {
     patchCachedSession(id, { pinned: !pinned });
     toast({ key: `pin-${id}`, kind: "error", text: `Couldn't ${pinned ? "pin" : "unpin"} “${title}”: ${errorText(e)}` });
   }
+}
+
+export async function setNoShare(id: string, noShare: boolean, title: string) {
+  const { toast, bump } = useApp.getState();
+  patchCachedSession(id, { noShare });
+  try {
+    await api.updateSession(id, { noShare });
+    bump();
+    toast({
+      key: `share-${id}`,
+      kind: "success",
+      text: noShare ? `“${title}” is now private: agents and the browser extension can't read it` : `“${title}” can be shared again`,
+    });
+  } catch (e) {
+    patchCachedSession(id, { noShare: !noShare });
+    toast({ key: `share-${id}`, kind: "error", text: `Couldn't change sharing for “${title}”: ${errorText(e)}` });
+  }
+}
+
+function PrivateButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={on ? "Allow sharing" : "Never share"}
+      title={on ? "Private · Agents and the browser extension can't read this session. Click to allow sharing." : "Never share with agents or the browser extension"}
+      onClick={onToggle}
+      className={cx(
+        "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[12px] font-medium transition-all active:scale-[0.96]",
+        on
+          ? "border border-warning/40 bg-warning-soft text-warning shadow-xs"
+          : "border border-line/60 bg-surface text-muted hover:border-line-strong hover:text-ink",
+      )}
+    >
+      <Lock size={13} />
+      <span>{on ? "Private" : "Share"}</span>
+    </button>
+  );
 }
 
 function PinButton({ pinned, onToggle, compact }: { pinned: boolean; onToggle: () => void; compact?: boolean }) {
@@ -288,6 +327,7 @@ function SessionList() {
           {titleLine(r)}
           <span className="mt-0.5 block truncate font-mono text-[11px] text-faint" title={r.origin ?? undefined}>{meta(r)}</span>
         </button>
+        {r.noShare && <span className="hidden items-center text-warning sm:flex" title="Private: never shared with agents or the browser extension" aria-label="Private"><Lock size={12} /></span>}
         {r.fileCount > 0 && <span className="hidden items-center gap-1 font-mono text-[11px] text-faint sm:flex" title={plural(r.fileCount, "file")}><Paperclip size={12} /> {r.fileCount}</span>}
         {filter !== "hidden" && <PinButton compact pinned={r.pinned} onToggle={() => togglePin(r)} />}
         {sessionAction(r, on)}
@@ -935,6 +975,7 @@ function SessionPage({ id }: { id: string }) {
           <>
             <StatusBadge status={source.captureStatus} />
             {row.hidden && <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => { setConfirmPurge(true); setPurgeError(""); }}>Permanently delete</Button>}
+            {!row.hidden && <PrivateButton on={row.noShare} onToggle={() => void setNoShare(id, !row.noShare, row.title)} />}
             {!row.hidden && <PinButton pinned={row.pinned} onToggle={togglePin} />}
             {!row.hidden && (
               <IconButton label="Compare with another session" onClick={() => navigate({ page: "compare", a: id })}>

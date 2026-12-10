@@ -143,6 +143,7 @@ pub fn search(
             project_roots: roots,
             ids: access.selected,
             rows_only: true,
+            shareable_only: true,
             ..Default::default()
         })
         .map_err(AgentError::library)?;
@@ -202,7 +203,7 @@ pub fn handoff(store: &Store, ids: &[String], level: ContextLevel) -> Result<Han
             return Err(not_found(id));
         }
         match store.session_row(id) {
-            Ok(row) if !row.hidden && access.allows(id) => {}
+            Ok(row) if !row.hidden && !row.no_share && access.allows(id) => {}
             Ok(_) | Err(DbError::NotFound(_)) => return Err(not_found(id)),
             Err(e) => return Err(AgentError::library(e)),
         }

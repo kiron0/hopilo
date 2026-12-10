@@ -49,7 +49,7 @@ const type = async (input: HTMLInputElement, value: string) => act(async () => {
   Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
 });
-const row = (id: string): SessionRow => ({ id, title: `Session ${id}`, provider: "manual", kind: "manual", origin: null, project: null, model: null, captureStatus: "complete", updatedAt: "2026-11-09T00:00:00Z", messageCount: 1, replyCount: 0, tokenEstimate: 4, missingCount: 0, fileCount: 0, pinned: false, tags: [], lastCopiedAt: null });
+const row = (id: string): SessionRow => ({ id, title: `Session ${id}`, provider: "manual", kind: "manual", origin: null, project: null, model: null, captureStatus: "complete", updatedAt: "2026-11-09T00:00:00Z", messageCount: 1, replyCount: 0, noShare: false, tokenEstimate: 4, missingCount: 0, fileCount: 0, pinned: false, tags: [], lastCopiedAt: null });
 const messages: Message[] = ["a", "b"].map((sourceId) => ({ id: "same", sourceId, role: "user", createdAt: null, blocks: [{ type: "text", text: `Message ${sourceId}` }] }));
 function mockHandoff() {
   vi.spyOn(api, "querySessions").mockResolvedValue({ rows: [row("a"), row("b")], total: 2, offset: 0, providers: [], providerCounts: {}, models: [], folders: [], counts: { hidden: 0, total: 2, pinned: 0, agents: 0, web: 0, webToday: 0, unanswered: 0 } });

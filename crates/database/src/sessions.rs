@@ -35,6 +35,7 @@ pub struct SessionRow {
     pub last_copied_at: Option<String>,
     pub hidden: bool,
     pub reply_count: i64,
+    pub no_share: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,6 +52,7 @@ pub struct SessionPatch {
     pub title: Option<String>,
     pub pinned: Option<bool>,
     pub tags: Option<Vec<String>>,
+    pub no_share: Option<bool>,
 }
 
 pub struct OriginState {
@@ -75,7 +77,7 @@ impl OriginState {
 }
 
 pub(crate) const ROW_COLUMNS: &str = "id, kind, provider, title, origin, project, model, COALESCE(updated_at, captured_at),
-    capture_status, message_count, token_estimate, missing_count, file_count, pinned, tags, last_copied_at, hidden, reply_count";
+    capture_status, message_count, token_estimate, missing_count, file_count, pinned, tags, last_copied_at, hidden, reply_count, no_share";
 
 pub(crate) fn row_from(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {
     Ok(SessionRow {
@@ -97,6 +99,7 @@ pub(crate) fn row_from(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {
         last_copied_at: r.get(15)?,
         hidden: r.get(16)?,
         reply_count: r.get(17)?,
+        no_share: r.get(18)?,
     })
 }
 
@@ -293,8 +296,8 @@ impl Store {
         let title = patch.title.as_deref().map(str::trim).filter(|t| !t.is_empty());
         let tx = self.conn.transaction()?;
         let n = tx.execute(
-            "UPDATE sources SET title = COALESCE(?2, title), title_edited = title_edited OR ?2 IS NOT NULL, pinned = COALESCE(?3, pinned), tags = COALESCE(?4, tags) WHERE id = ?1",
-            params![id, title, patch.pinned, tags],
+            "UPDATE sources SET title = COALESCE(?2, title), title_edited = title_edited OR ?2 IS NOT NULL, pinned = COALESCE(?3, pinned), tags = COALESCE(?4, tags), no_share = COALESCE(?5, no_share) WHERE id = ?1",
+            params![id, title, patch.pinned, tags, patch.no_share],
         )?;
         if n == 0 {
             return Err(DbError::NotFound(format!("session {id}")));

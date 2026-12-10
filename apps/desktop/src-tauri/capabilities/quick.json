@@ -8,6 +8,13 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-theme",
-    "core:window:allow-hide"
+    "core:window:allow-hide",
+    "allow-get-settings",
+    "allow-set-setting",
+    "allow-query-sessions",
+    "allow-copy-sessions",
+    "allow-capture-clipboard",
+    "allow-show-main-window",
+    "allow-quit-app"
   ]
 }

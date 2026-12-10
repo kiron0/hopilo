@@ -2,7 +2,7 @@ import { PROTOCOL } from "./protocol";
 import type { CaptureReply, Draft, HostResponse, InsertReply, Level, PingReply, SessionSummary, Provider, TabRequest } from "./protocol";
 import { adapterFor } from "./adapters";
 
-const NAMES: Record<Provider, string> = { claude: "Claude", gemini: "Gemini", deepseek: "DeepSeek (experimental)", grok: "Grok (experimental)", perplexity: "Perplexity (experimental)" };
+const NAMES: Record<Provider, string> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", deepseek: "DeepSeek (experimental)", grok: "Grok (experimental)", perplexity: "Perplexity (experimental)" };
 
 const SESSION_ICON = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="duo" d="M4 10a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.5V17a2 2 0 0 1-2-2z"/><path d="M8.5 8V6a2 2 0 0 1 2-2H18a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v2.2"/><path d="M4 10a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.5V17a2 2 0 0 1-2-2z"/></svg>`;
 
@@ -109,7 +109,7 @@ async function init() {
       $("site").textContent = `${NAMES[fallbackAdapter.id]} · ready to capture`;
       cap.disabled = false;
     } else {
-      $("site").textContent = "Open a Claude, Gemini, DeepSeek, Grok or Perplexity chat to capture it.";
+      $("site").textContent = "Open a Claude, ChatGPT, Gemini, DeepSeek, Grok or Perplexity chat to capture it.";
       cap.disabled = true;
     }
   }
@@ -174,14 +174,61 @@ $("capture").addEventListener("click", async () => {
   btn.disabled = false;
 });
 
+const REDACT_KEY = "hopilo.redactDrafts";
+const redactBox = $<HTMLInputElement>("redact");
+redactBox.checked = localStorage.getItem(REDACT_KEY) !== "0";
+redactBox.addEventListener("change", () => localStorage.setItem(REDACT_KEY, redactBox.checked ? "1" : "0"));
+
+function review(d: Draft, redacted: boolean): Promise<boolean> {
+  const panel = $("review");
+  const list = $("review-list");
+  const total = d.findings;
+  $("review-title").textContent = redacted
+    ? `${total} possible secret(s) will be replaced with placeholders:`
+    : `${total} possible secret(s) will be inserted as-is:`;
+  list.replaceChildren(
+    ...(d.secrets ?? []).map((f) => {
+      const li = document.createElement("li");
+      const kind = document.createElement("span");
+      kind.textContent = f.count > 1 ? `${f.kind} ×${f.count}` : f.kind;
+      const preview = document.createElement("code");
+      preview.textContent = f.preview;
+      li.append(kind, preview);
+      return li;
+    }),
+  );
+  $("review-confirm").textContent = redacted ? "Insert redacted draft" : "Insert with secrets";
+  panel.hidden = false;
+  $("insert").hidden = true;
+  return new Promise((resolve) => {
+    const done = (ok: boolean) => {
+      panel.hidden = true;
+      $("insert").hidden = false;
+      $("review-confirm").removeEventListener("click", yes);
+      $("review-cancel").removeEventListener("click", no);
+      resolve(ok);
+    };
+    const yes = () => done(true);
+    const no = () => done(false);
+    $("review-confirm").addEventListener("click", yes);
+    $("review-cancel").addEventListener("click", no);
+    $<HTMLButtonElement>("review-confirm").focus();
+  });
+}
+
 $("insert").addEventListener("click", async () => {
   if (!picked) return;
   const level = (document.querySelector<HTMLInputElement>("input[name=level]:checked")?.value ?? "balanced") as Level;
+  const redact = redactBox.checked;
   status("Preparing draft…");
-  const d = await host<Draft>({ type: "session.getDraft", ids: [picked.id], level });
+  const d = await host<Draft>({ type: "session.getDraft", ids: [picked.id], level, redact });
   if (!d.ok) return status(d.error.message, "err");
+  if (d.result.findings > 0) {
+    status("");
+    if (!(await review(d.result, redact))) return status("Nothing was inserted.", "info");
+  }
   const hidden = d.result.redacted ?? 0;
-  const unredacted = Math.max(0, d.result.findings - hidden);
+  const unredacted = redact ? 0 : d.result.findings;
   const warn = [hidden ? `${hidden} secret(s) redacted` : "", unredacted ? `${unredacted} possible secret(s)` : "", d.result.missing ? `${d.result.missing} missing item(s)` : ""].filter(Boolean);
   let inserted = false;
   if (page?.composer && page.provider) {

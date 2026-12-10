@@ -27,7 +27,7 @@ export const BUNDLED: ModelLimit[] = [
 ];
 
 const DEFAULTS: Record<string, string> = {
-  claude: "anthropic/claude-sonnet-5-5", "claude-code": "anthropic/claude-sonnet-5-5",
+  claude: "anthropic/claude-sonnet-5-5", "claude-code": "anthropic/claude-sonnet-5-5", chatgpt: "openai/gpt-5.6",
   codex: "openai/gpt-5.6", "copilot-cli": "github-copilot/gpt-5.6-sol", "vscode-copilot": "github-copilot/gpt-5.6-sol",
   gemini: "google/gemini-3.1-pro-preview", "gemini-cli": "google/gemini-3.1-pro-preview", antigravity: "google/gemini-3.1-pro-preview",
   deepseek: "deepseek/deepseek-v4-pro", grok: "xai/grok-4.7", perplexity: "perplexity/sonar-pro",
