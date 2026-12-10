@@ -2,6 +2,14 @@
 
 All notable changes to Hopilo will be documented in this file.
 
+## 0.1.7
+
+### Security
+
+- **Browser extension drafts are redacted**: Drafts inserted from the extension popup or by dropping a session onto a supported chat page now apply the built-in and custom redaction rules by default, matching desktop copies. The popup reports how many secrets were redacted.
+- **Dependency updates**: DOMPurify 3.5 (fixes GHSA-qm7q-q8h9-jg8q and a SAFE_FOR_TEMPLATES bypass) and KaTeX 0.18 (fixes GHSA-238p-pmpm-9mq7).
+- **Reproducible release installs**: Release builds install only from the lockfile and no longer fall back to an unlocked install.
+
 ## 0.1.6
 
 ### Added

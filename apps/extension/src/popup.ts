@@ -180,7 +180,9 @@ $("insert").addEventListener("click", async () => {
   status("Preparing draft…");
   const d = await host<Draft>({ type: "session.getDraft", ids: [picked.id], level });
   if (!d.ok) return status(d.error.message, "err");
-  const warn = [d.result.findings ? `${d.result.findings} possible secret(s)` : "", d.result.missing ? `${d.result.missing} missing item(s)` : ""].filter(Boolean);
+  const hidden = d.result.redacted ?? 0;
+  const unredacted = Math.max(0, d.result.findings - hidden);
+  const warn = [hidden ? `${hidden} secret(s) redacted` : "", unredacted ? `${unredacted} possible secret(s)` : "", d.result.missing ? `${d.result.missing} missing item(s)` : ""].filter(Boolean);
   let inserted = false;
   if (page?.composer && page.provider) {
     inserted = (await tab<InsertReply>({ kind: "insert", text: d.result.text }))?.ok ?? false;

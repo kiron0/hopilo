@@ -1742,7 +1742,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hopilo-adapters"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "chrono",
  "hex",
@@ -1759,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-agent-cli"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hopilo-core",
  "hopilo-database",
@@ -1771,7 +1771,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1785,7 +1785,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-database"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "chrono",
  "hex",
@@ -1803,7 +1803,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-desktop"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1838,7 +1838,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-native-host"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hopilo-core",
  "hopilo-database",
@@ -1849,7 +1849,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-pack-format"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hex",
  "hopilo-core",
@@ -1863,7 +1863,7 @@ dependencies = [
 
 [[package]]
 name = "hopilo-rich"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "pulldown-cmark",
  "serde",

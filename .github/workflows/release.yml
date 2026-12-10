@@ -120,7 +120,7 @@ jobs:
           ' "$target_ver"
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Build Tauri desktop
         uses: tauri-apps/tauri-action@v0
@@ -185,7 +185,7 @@ jobs:
           ' "$target_ver"
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Build extensions
         run: pnpm --filter @hopilo/extension build

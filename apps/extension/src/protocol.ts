@@ -45,6 +45,7 @@ export interface Draft {
   text: string;
   tokenEstimate: number;
   findings: number;
+  redacted?: number;
   missing: number;
   attachManually: string[];
 }

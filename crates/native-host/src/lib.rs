@@ -379,18 +379,20 @@ impl Host {
             .unwrap_or_default();
         let (redactor, _) = Redactor::new(&rules, []);
         redactor.drop_excluded(&mut pack);
+        let findings = redactor.scan_pack(&pack, None).len();
+        let redact = req.get("redact").and_then(Value::as_bool).unwrap_or(true);
+        let redacted = if redact { redactor.redact_pack(&mut pack) } else { 0 };
         let text = render_handoff_prompt(&pack, &RenderOptions { level, ..Default::default() });
 
         if text.len() > MAX_OUTGOING * 3 / 4 {
             return err(id, "too_large", "This session is too long to insert directly. Try the Balanced or Minimal level, or copy it from the Hopilo app.");
         }
-        let findings = redactor.scan_pack(&pack, None).len();
         let missing: usize = pack.sources.iter().map(|s| s.missing_items.len()).sum();
         ok(
             id,
             json!({
                 "ids": ids, "title": pack.title,
-                "tokenEstimate": estimate_tokens(&text), "findings": findings, "missing": missing,
+                "tokenEstimate": estimate_tokens(&text), "findings": findings, "redacted": redacted, "missing": missing,
                 "attachManually": pack.attachments.iter().filter(|a| a.text.is_none()).map(|a| a.file_name.clone()).collect::<Vec<_>>(),
                 "text": text,
             }),

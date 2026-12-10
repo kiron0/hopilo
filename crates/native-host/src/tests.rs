@@ -193,6 +193,11 @@ fn browser_draft_honors_file_exclusions_and_custom_secret_rules() {
     let text = draft["result"]["text"].as_str().unwrap();
     assert!(!text.contains("secret-file-content"));
     assert!(draft["result"]["findings"].as_u64().unwrap() > 0, "custom keyword is scanned");
+    assert!(!text.contains("InternalProject"), "drafts are redacted by default");
+    assert!(draft["result"]["redacted"].as_u64().unwrap() > 0);
+    let raw = h.handle(&json!({ "type": "session.getDraft", "ids": [id], "level": "full", "redact": false }));
+    assert!(raw["result"]["text"].as_str().unwrap().contains("InternalProject"));
+    assert_eq!(raw["result"]["redacted"], 0);
     assert_eq!(h.store.list_attachments().unwrap().len(), 1, "library file is preserved");
 }
 

@@ -183,7 +183,10 @@ try {
 
 if (existsSync(changelogFile)) {
   const changelog = readFileSync(changelogFile, "utf8");
-  if (!changelog.includes(`## ${targetVersion}`)) {
+  if (!changelog.includes(`## ${targetVersion}`) && /^## Unreleased$/m.test(changelog)) {
+    writeFileSync(changelogFile, changelog.replace(/^## Unreleased$/m, `## ${targetVersion}`), "utf8");
+    console.log("  ✓ Promoted the Unreleased section in CHANGELOG.md");
+  } else if (!changelog.includes(`## ${targetVersion}`)) {
     const headingIndex = changelog.search(/^## /m);
     if (headingIndex !== -1) {
       const template = `## ${targetVersion}\n\n### Added\n\n- \n\n### Fixed\n\n- \n\n### Changed\n\n- \n\n`;
