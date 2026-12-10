@@ -49,7 +49,7 @@ const type = async (input: HTMLInputElement, value: string) => act(async () => {
   Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
   input.dispatchEvent(new window.Event("input", { bubbles: true }));
 });
-const row = (id: string): SessionRow => ({ id, title: `Session ${id}`, provider: "manual", kind: "manual", origin: null, project: null, model: null, captureStatus: "complete", updatedAt: "2026-11-09T00:00:00Z", messageCount: 1, replyCount: 0, tokenEstimate: 4, missingCount: 0, fileCount: 0, pinned: false, tags: [], lastCopiedAt: null });
+const row = (id: string): SessionRow => ({ id, title: `Session ${id}`, provider: "manual", kind: "manual", origin: null, project: null, model: null, captureStatus: "complete", updatedAt: "2026-11-09T00:00:00Z", messageCount: 1, replyCount: 0, noShare: false, tokenEstimate: 4, missingCount: 0, fileCount: 0, pinned: false, tags: [], lastCopiedAt: null });
 const messages: Message[] = ["a", "b"].map((sourceId) => ({ id: "same", sourceId, role: "user", createdAt: null, blocks: [{ type: "text", text: `Message ${sourceId}` }] }));
 function mockHandoff() {
   vi.spyOn(api, "querySessions").mockResolvedValue({ rows: [row("a"), row("b")], total: 2, offset: 0, providers: [], providerCounts: {}, models: [], folders: [], counts: { hidden: 0, total: 2, pinned: 0, agents: 0, web: 0, webToday: 0, unanswered: 0 } });
@@ -264,6 +264,34 @@ describe("in-app media and HTML previews", () => {
     expect(player?.hasAttribute("controls")).toBe(true);
     await act(async () => root.render(null));
     expect(revoke).toHaveBeenCalledWith("blob:media-preview");
+  });
+  it("browses session files with a counter, prev/next, keys and numbered thumbnails", async () => {
+    const { FilePreview } = await import("./FilePreview");
+    vi.spyOn(api, "readFilePreview").mockResolvedValue(new TextEncoder().encode("notes").buffer);
+    const files: Attachment[] = ["a.txt", "b.txt", "c.txt"].map((name, i) => ({ id: name, fileName: name, sha256: `sha-${i}`, mediaType: "text/plain", size: 5, text: null, originPath: null }));
+    await act(async () => root.render(<FilePreview file={files[1]} files={files} onClose={vi.fn()} />));
+    const position = () => document.querySelector('[aria-label="File position"]')?.textContent;
+    const key = (k: string) => act(async () => { const e = new window.Event("keydown"); Object.assign(e, { key: k }); window.dispatchEvent(e); });
+    expect(position()).toBe("2 / 3");
+    await click(document.querySelector('[aria-label="Next file"]')!);
+    expect(position()).toBe("3 / 3");
+    expect(document.querySelector<HTMLButtonElement>('[aria-label="Next file"]')?.disabled).toBe(true);
+    await key("Home");
+    expect(position()).toBe("1 / 3");
+    await key("ArrowRight");
+    expect(position()).toBe("2 / 3");
+    await click(document.querySelector('[aria-label="Show c.txt, file 3 of 3"]')!);
+    expect(position()).toBe("3 / 3");
+    expect(document.querySelector('[aria-label="Show c.txt, file 3 of 3"]')?.getAttribute("aria-current")).toBe("true");
+  });
+  it("shows a file alone when it is not part of the given list", async () => {
+    const { FilePreview } = await import("./FilePreview");
+    vi.spyOn(api, "readFilePreview").mockResolvedValue(new TextEncoder().encode("notes").buffer);
+    const other: Attachment = { id: "x", fileName: "x.txt", sha256: "sha-x", mediaType: "text/plain", size: 5, text: null, originPath: null };
+    const lone: Attachment = { ...other, id: "lone", fileName: "lone.txt", sha256: "sha-lone" };
+    await act(async () => root.render(<FilePreview file={lone} files={[other]} onClose={vi.fn()} />));
+    expect(document.querySelector('[aria-label="File position"]')).toBeNull();
+    expect(document.querySelector('[aria-label="File preview: lone.txt"]')).not.toBeNull();
   });
   it("renders HTML in an opaque sandbox with scripts and outbound links removed", async () => {
     const { FilePreview } = await import("./FilePreview");

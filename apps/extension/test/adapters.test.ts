@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseHTML } from "linkedom";
+import { chatgpt } from "../src/adapters/chatgpt";
 import { claude } from "../src/adapters/claude";
 import { capture, insertDraft, toMarkdown } from "../src/adapters/common";
 import { gemini } from "../src/adapters/gemini";
@@ -13,6 +14,28 @@ describe("web adapters", () => {
     expect(adapterFor("claude.ai")?.id).toBe("claude");
     expect(adapterFor("gemini.google.com")?.id).toBe("gemini");
     expect(adapterFor("example.com")).toBeNull();
+  });
+
+  it("ChatGPT: author-role turns, code fences and links", async () => {
+    expect(adapterFor("chatgpt.com")?.id).toBe("chatgpt");
+    expect(adapterFor("chat.openai.com")?.id).toBe("chatgpt");
+    const p = await capture(chatgpt, load("chatgpt"), { includeOlder: false });
+    expect(p.title).toBe("Postgres index advice");
+    expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(p.messages[0].text).toBe("Which index for `WHERE user_id = $1`?");
+    expect(p.messages[1].text).toContain("```sql\nCREATE INDEX ON orders (user_id, created_at);\n```");
+    expect(p.messages[1].text).toContain("[docs](https://www.postgresql.org/docs/)");
+    expect(p.messages[1].text).not.toContain("Copy code");
+    expect(chatgpt.composer(load("chatgpt"))?.id).toBe("prompt-textarea");
+  });
+
+  it("ChatGPT: message-role list layout", async () => {
+    const p = await capture(chatgpt, load("chatgpt_modern"), { includeOlder: false });
+    expect(p.title).toBe("Quantum computing explained");
+    expect(p.messages).toHaveLength(2);
+    expect(p.messages[0]).toMatchObject({ role: "user", text: "Explain quantum computing in one sentence." });
+    expect(p.messages[1].role).toBe("assistant");
+    expect(chatgpt.composer(load("chatgpt_modern"))?.tagName).toBe("TEXTAREA");
   });
 
   it("Claude: nested reply containers counted once", async () => {

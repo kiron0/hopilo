@@ -21,6 +21,7 @@ const session = (id: string, provider: string, kind: string, title: string, min:
   messageCount: 42,
   tokenEstimate: 18_400,
   replyCount: 21,
+  noShare: false,
   missingCount: 0,
   fileCount: 0,
   pinned: false,
@@ -51,6 +52,7 @@ export function installMockIpc() {
 
   const delay = Number(new URLSearchParams(location.search).get("mockDelay") ?? 0);
   const pins = new Map<string, boolean>();
+  const privateIds = new Map<string, boolean>();
   const hidden = new Map(Array.from({ length: 12 }, (_, i) => { const row = session(`hidden-${i}`, "codex", "local-agent", `Hidden run ${i + 1}`, i + 5, { hidden: true }); return [row.id, row]; }));
   const removedUploads = new Set<string>();
   let schedule: { unlocked: boolean; directory: string | null; hours: number | null; lastResult: string | null } = { unlocked: false, directory: null, hours: null, lastResult: null };
@@ -120,7 +122,7 @@ export function installMockIpc() {
         return { added: 0, updated: 0, failed: 0, found: SESSIONS.length, busy: false };
       case "query_sessions": {
         const query = a.query ?? {};
-        const all = (query.filter === "hidden" ? [...hidden.values()] : SESSIONS).map((r) => ({ ...r, pinned: pins.get(r.id) ?? r.pinned }));
+        const all = (query.filter === "hidden" ? [...hidden.values()] : SESSIONS).map((r) => ({ ...r, pinned: pins.get(r.id) ?? r.pinned, noShare: privateIds.get(r.id) ?? r.noShare }));
         const q = String(query.q ?? "").toLowerCase().trim();
         const rows = all.filter((r) =>
           (!query.ids || query.ids.includes(r.id)) && !(query.exclude ?? []).includes(r.id) &&
@@ -139,6 +141,7 @@ export function installMockIpc() {
       }
       case "update_session":
         if (typeof a.patch?.pinned === "boolean") pins.set(a.id, a.patch.pinned);
+        if (typeof a.patch?.noShare === "boolean") privateIds.set(a.id, a.patch.noShare);
         return null;
       case "preflight_handoff":
         return {
@@ -188,7 +191,7 @@ export function installMockIpc() {
         const row = SESSIONS.find((s) => s.id === a.id) ?? SESSIONS[0];
         const isPinned = pins.get(row.id) ?? row.pinned;
         return {
-          row: { ...row, pinned: isPinned },
+          row: { ...row, pinned: isPinned, noShare: privateIds.get(row.id) ?? row.noShare },
           source: { sourceId: row.id, kind: row.kind, provider: row.provider, title: row.title, origin: row.origin, project: row.project, model: row.model, capturedAt: ago(2), captureStatus: "complete", missingItems: [], omitted: [{ what: "hidden reasoning (thinking) blocks", count: 37 }] },
           messages: [...MESSAGES.map((m) => ({ ...m, sourceId: row.id })), { id: "m4", sourceId: row.id, role: "user", createdAt: ago(20), blocks: [{ type: "file", name: "diagram.svg", mediaType: "image/svg+xml", sha256: "f1", size: 182_000 }] },
             ...(removedUploads.has(row.id) ? [] : [{ id: "manual-upload", sourceId: row.id, role: "user", createdAt: ago(5), blocks: [{ type: "file", name: "requirements.md", mediaType: "text/markdown", sha256: "f2", size: 4200 }] }])],
@@ -199,6 +202,7 @@ export function installMockIpc() {
           ],
           tokenEstimate: 18_400,
   replyCount: 21,
+  noShare: false,
         };
       }
       case "copy_sessions":

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/core", "crates/rich", "crates/adapters", "crates/pack-format", "crates/database", "crates/native-host", "crates/agent-cli", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.1.6"
+version = "0.1.7"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -16,16 +16,15 @@ hopilo-rich = { path = "crates/rich" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 thiserror = "2"
-anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }
 ulid = "1"
 sha2 = "0.10"
 base64 = "0.22"
 hex = "0.4"
 regex = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 zstd = "0.13"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 
 [profile.dev]

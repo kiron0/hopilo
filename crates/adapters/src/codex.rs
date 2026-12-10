@@ -332,6 +332,29 @@ fn read_rollout(path: &Path, quick: bool) -> Result<Capture> {
                 let output = if quick { String::new() } else { output_text(item.get("output")) };
                 push(&mut messages, Role::Tool, vec![Block::ToolResult { name, output, is_error: false }]);
             }
+            "image_generation_call" => {
+                let recovered = if quick {
+                    None
+                } else {
+                    let data = item.get("result").and_then(Value::as_str).unwrap_or("");
+                    let n = t.files.len() + 1;
+                    hopilo_core::CapturedFile::from_base64(format!("generated-image-{n}"), "image/png", data)
+                };
+                match recovered {
+                    Some(f) => {
+                        push(&mut messages, Role::Assistant, vec![f.block()]);
+                        t.files.push(f);
+                    }
+                    None => {
+                        t.images += 1;
+                        push(
+                            &mut messages,
+                            Role::Assistant,
+                            vec![Block::Missing { description: "image generated in the conversation".into() }],
+                        );
+                    }
+                }
+            }
             "reasoning" => t.reasoning += 1,
             "compaction" => t.compactions += 1,
             _ => {}
@@ -435,6 +458,28 @@ mod tests {
         assert!(cap.messages.iter().any(|m| {
             m.role == Role::System && m.blocks.iter().any(|b| b.plain_text().contains("Goal: finish the app."))
         }));
+    }
+
+    #[test]
+    fn recovers_generated_images() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rollout-image.jsonl");
+        std::fs::write(
+            &path,
+            concat!(
+                r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Draw a fox"}]}}"#, "\n",
+                r#"{"type":"response_item","payload":{"type":"image_generation_call","id":"ig_1","status":"completed","revised_prompt":"A fox","result":"iVBORw0KGgo="}}"#, "\n",
+                r#"{"type":"response_item","payload":{"type":"image_generation_call","id":"ig_2","status":"failed","result":""}}"#, "\n",
+            ),
+        )
+        .unwrap();
+
+        let cap = Codex.read(&path).unwrap();
+        assert_eq!(cap.files.len(), 1);
+        assert_eq!(cap.files[0].name, "generated-image-1.png");
+        assert_eq!(cap.files[0].media_type, "image/png");
+        assert_eq!(cap.messages.iter().filter(|m| m.role == Role::Assistant).count(), 2);
+        assert_eq!(cap.source.missing_items, vec!["1 image(s) referenced but not recovered".to_string()]);
     }
 
     #[test]

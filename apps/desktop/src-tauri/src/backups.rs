@@ -162,6 +162,20 @@ pub async fn restore_backup(app: AppHandle, path: String, password: String) -> C
     .await
 }
 #[tauri::command]
+pub async fn merge_backup(app: AppHandle, path: String, password: String) -> CmdResult<backup::MergeReport> {
+    let password = Zeroizing::new(password);
+    blocking(app, move |app, state| {
+        let runtime = app.state::<BackupRuntime>();
+        let _guard = lock(&runtime.operation);
+        let _sync = lock(&state.sync_lock);
+        let verified = backup::verify(Path::new(&path), &password).map_err(err)?;
+        let report = with_store(&state, |s| s.merge_backup(verified).map_err(err))?;
+        notify(app);
+        Ok(report)
+    })
+    .await
+}
+#[tauri::command]
 pub async fn unlock_backup_schedule(app: AppHandle, directory: String, hours: u64, password: String) -> CmdResult<()> {
     let password = Zeroizing::new(password);
     blocking(app, move |app, state| {

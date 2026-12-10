@@ -1053,3 +1053,37 @@ fn replace_messages_preserves_updated_at_and_restore_prunes_orphan_blobs() {
     db.restore_backup(verified).unwrap();
     assert!(db.attachment_bytes(&extra.sha256).is_none());
 }
+
+#[test]
+fn merging_a_backup_adds_new_sessions_once_and_keeps_flags() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut other = Store::open(&dir.path().join("other")).unwrap();
+    let (source, msgs) = capture("/Users/someone/.claude/projects/a.jsonl", "shared work");
+    let shared_id = other.upsert_session(&source, &msgs, None).unwrap().source_id;
+    let (source, msgs) = capture("/Users/someone/.claude/projects/b.jsonl", "private work");
+    let private_id = other.upsert_session(&source, &msgs, None).unwrap().source_id;
+    other
+        .update_session(&private_id, &SessionPatch { no_share: Some(true), pinned: Some(true), ..Default::default() })
+        .unwrap();
+    let (source, msgs) = capture("/Users/someone/.claude/projects/c.jsonl", "removed work");
+    let hidden_id = other.upsert_session(&source, &msgs, None).unwrap().source_id;
+    other.remove_session(&hidden_id).unwrap();
+    let path = dir.path().join("other.hbackup");
+    other.create_backup(&path, "long test password").unwrap();
+
+    let mut mine = Store::open(&dir.path().join("mine")).unwrap();
+    let (source, msgs) = capture("/Users/me/.claude/projects/z.jsonl", "local work");
+    mine.upsert_session(&source, &msgs, None).unwrap();
+    let report = mine.merge_backup(backup::verify(&path, "long test password").unwrap()).unwrap();
+    assert_eq!((report.added, report.skipped), (2, 0));
+    let merged = mine.session_row(&private_id).unwrap();
+    assert!(merged.no_share && merged.pinned);
+    assert_eq!(merged.origin, None);
+    assert!(mine.session_row(&shared_id).is_ok());
+    assert!(mine.session_row(&hidden_id).is_err());
+    assert_eq!(mine.query_sessions(&SessionQuery::default()).unwrap().total, 3);
+
+    let again = mine.merge_backup(backup::verify(&path, "long test password").unwrap()).unwrap();
+    assert_eq!((again.added, again.skipped), (0, 2));
+    assert_eq!(mine.query_sessions(&SessionQuery::default()).unwrap().total, 3);
+}

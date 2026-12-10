@@ -22,6 +22,7 @@ const mockSession = (id: string, pinned = false): SessionRow => ({
   lastCopiedAt: null,
   hidden: false,
   replyCount: 2,
+  noShare: false,
 });
 
 const listLoader = () => Promise.resolve([mockSession("s1"), mockSession("s2")]);

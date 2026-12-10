@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readCapped } from "../src/readCapped";
-import { readFiles } from "../src/adapters/files";
+import { findFiles, readFiles } from "../src/adapters/files";
+import { parseHTML } from "linkedom";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -45,5 +46,16 @@ describe("file capture limits", () => {
     vi.stubGlobal("location", { href: "https://claude.ai/chat/1", origin: "https://claude.ai" });
     const files = await readFiles([{ name: "bad.txt", url: "https://[" }], { left: 100 });
     expect(files).toEqual([{ name: "bad.txt", mediaType: "" }]);
+  });
+
+  it("keeps generated images wrapped in a lightbox button but drops button icons", () => {
+    const { document } = parseHTML(`<div id="m">
+      <generated-image><button class="image-button"><img src="https://lh3.googleusercontent.com/gen.png" alt="A red fox"></button></generated-image>
+      <button><img src="https://example.com/big.png" width="512" height="512" alt="Sunset"></button>
+      <button><img src="https://example.com/copy.png" alt="Copy"></button>
+      <button><img src="https://example.com/tiny.png" width="16" height="16" alt="Share"></button>
+    </div>`);
+    const names = findFiles(document.getElementById("m") as unknown as Element).map((f) => f.name);
+    expect(names).toEqual(["A red fox", "Sunset"]);
   });
 });

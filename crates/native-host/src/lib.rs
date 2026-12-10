@@ -21,7 +21,7 @@ pub const MAX_INCOMING: usize = 60 * 1024 * 1024;
 
 const MAX_FILE: usize = 20 * 1024 * 1024;
 const MAX_MESSAGES: usize = 5_000;
-const WEB_PROVIDERS: &[&str] = &["claude", "gemini", "deepseek", "grok", "perplexity"];
+const WEB_PROVIDERS: &[&str] = &["claude", "chatgpt", "gemini", "deepseek", "grok", "perplexity"];
 
 pub fn read_message(r: &mut impl Read) -> std::io::Result<Option<Value>> {
     let mut len = [0u8; 4];
@@ -202,7 +202,7 @@ impl Host {
             "capture.import" => self.capture(&id, req),
             "session.list" => match self
                 .store
-                .query_sessions(&hopilo_database::SessionQuery { limit: 40, rows_only: true, ..Default::default() })
+                .query_sessions(&hopilo_database::SessionQuery { limit: 40, rows_only: true, shareable_only: true, ..Default::default() })
             {
                 Ok(page) => ok(
                     &id,
@@ -353,7 +353,7 @@ impl Host {
         }
         for sid in &ids {
             match self.store.session_row(sid) {
-                Ok(row) if !row.hidden => {}
+                Ok(row) if !row.hidden && !row.no_share => {}
                 Ok(_) | Err(DbError::NotFound(_)) => {
                     return err(id, "not_found", format!("Session {sid} was not found."))
                 }
@@ -379,18 +379,26 @@ impl Host {
             .unwrap_or_default();
         let (redactor, _) = Redactor::new(&rules, []);
         redactor.drop_excluded(&mut pack);
+        let found = redactor.scan_pack(&pack, None);
+        let findings = found.len();
+        let secrets: Vec<Value> = found
+            .iter()
+            .take(20)
+            .map(|f| json!({ "kind": f.kind, "preview": f.preview, "count": f.count, "location": f.location }))
+            .collect();
+        let redact = req.get("redact").and_then(Value::as_bool).unwrap_or(true);
+        let redacted = if redact { redactor.redact_pack(&mut pack) } else { 0 };
         let text = render_handoff_prompt(&pack, &RenderOptions { level, ..Default::default() });
 
         if text.len() > MAX_OUTGOING * 3 / 4 {
             return err(id, "too_large", "This session is too long to insert directly. Try the Balanced or Minimal level, or copy it from the Hopilo app.");
         }
-        let findings = redactor.scan_pack(&pack, None).len();
         let missing: usize = pack.sources.iter().map(|s| s.missing_items.len()).sum();
         ok(
             id,
             json!({
                 "ids": ids, "title": pack.title,
-                "tokenEstimate": estimate_tokens(&text), "findings": findings, "missing": missing,
+                "tokenEstimate": estimate_tokens(&text), "findings": findings, "redacted": redacted, "secrets": secrets, "missing": missing,
                 "attachManually": pack.attachments.iter().filter(|a| a.text.is_none()).map(|a| a.file_name.clone()).collect::<Vec<_>>(),
                 "text": text,
             }),

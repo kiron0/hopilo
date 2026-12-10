@@ -10,7 +10,7 @@ import { Button, Checkbox, cx, EmptyState, Segmented } from "./ui";
 
 const ROLE_LABEL = { user: "User", assistant: "Assistant", system: "System", tool: "Tool" } as const;
 
-function ConversationFile({ file, children }: { file: Attachment; children: React.ReactNode }) {
+function ConversationFile({ file, files, children }: { file: Attachment; files?: Attachment[]; children: React.ReactNode }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [near, setNear] = useState(false);
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ function ConversationFile({ file, children }: { file: Attachment; children: Reac
         <span className="shrink-0 font-mono text-[11px] text-faint">{bytes(file.size)}</span>
       </span>
     </button>
-    {open && <FilePreview file={file} onClose={() => setOpen(false)} />}
+    {open && <FilePreview file={file} files={files} onClose={() => setOpen(false)} />}
   </>;
 }
 
@@ -168,7 +168,7 @@ function BlockView({
       const file = files?.find((file) => file.sha256 === b.sha256 && file.fileName === b.name)
         ?? { id: b.sha256, fileName: b.name, mediaType: b.mediaType, sha256: b.sha256, size: b.size, originPath: null, text: null };
       return (
-        <ConversationFile key={`${b.sha256}:${b.name}`} file={file}>
+        <ConversationFile key={`${b.sha256}:${b.name}`} file={file} files={files}>
           <HighlightedText text={b.name} query={searchQuery} matchPrefix={matchPrefix} activeMatchId={activeMatchId} />
         </ConversationFile>
       );

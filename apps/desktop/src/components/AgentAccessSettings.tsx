@@ -24,7 +24,7 @@ function SessionPicker({ access, save, liveCount }: { access: AgentAccess; save:
   const chosen = useMemo(() => new Set(access.sessions), [access.sessions]);
   const request = {
     q: query, filter: show === "selected" ? "all" : show, provider: tool, model, resource,
-    ids: show === "selected" ? access.sessions : undefined, offset: page * limit, limit,
+    ids: show === "selected" ? access.sessions : undefined, offset: page * limit, limit, shareableOnly: true,
   };
   const { data, error, loading } = useLoad(() => api.querySessions(request), ["agent-access-sessions", request]);
   const providerOptions = useProviderOptions(data?.providers, tool);
@@ -94,7 +94,7 @@ export function AgentAccessSettings() {
   const on = access.enabled;
   const picking = on && access.mode === "selected";
   const selectedKey = access.sessions.join(",");
-  const live = useLoad(() => (picking && access.sessions.length ? api.querySessions({ ids: access.sessions, limit: 1, rowsOnly: true }) : Promise.resolve(null)), ["agent-access-selected-count", picking, selectedKey]);
+  const live = useLoad(() => (picking && access.sessions.length ? api.querySessions({ ids: access.sessions, limit: 1, rowsOnly: true, shareableOnly: true }) : Promise.resolve(null)), ["agent-access-selected-count", picking, selectedKey]);
   const liveCount = access.sessions.length ? live.data?.total ?? access.sessions.length : 0;
   const bin = info.data?.path ? quote(info.data.path) : "hopilo-cli";
   const commands = [

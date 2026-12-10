@@ -501,7 +501,7 @@ mod tests {
         let mut written: Vec<(String, u64)> = (0..zip.len())
             .map(|i| {
                 let f = zip.by_index(i).unwrap();
-                (f.name().to_string(), f.size())
+                (f.name().unwrap().to_string(), f.size())
             })
             .collect();
         written.sort();
@@ -596,7 +596,7 @@ mod tests {
             let mut w = zip::ZipWriter::new(&mut out);
             for i in 0..src.len() {
                 let mut f = src.by_index(i).unwrap();
-                let name = f.name().to_string();
+                let name = f.name().unwrap().to_string();
                 let mut data = Vec::new();
                 f.read_to_end(&mut data).unwrap();
                 if name == "conversation/normalized.json" {

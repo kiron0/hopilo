@@ -1,7 +1,7 @@
 {
   "name": "@hopilo/desktop",
   "private": true,
-  "version": "0.1.6",
+  "version": "0.1.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,8 +26,8 @@
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "cmdk": "^1.1.1",
-    "dompurify": "^3.4.17",
-    "katex": "^0.16.47",
+    "dompurify": "^3.5.1",
+    "katex": "^0.18.10",
     "mermaid": "^12.3.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

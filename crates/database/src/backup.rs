@@ -150,6 +150,14 @@ pub struct BackupReport {
     pub verified: bool,
 }
 
+#[derive(Debug, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeReport {
+    pub added: usize,
+    pub skipped: usize,
+    pub files: usize,
+}
+
 pub struct VerifiedBackup {
     dir: tempfile::TempDir,
     pub report: BackupReport,
@@ -183,7 +191,7 @@ pub fn verify(path: &Path, password: &str) -> Result<VerifiedBackup> {
     let mut total = 0u64;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(wrap)?;
-        let name = entry.name().to_string();
+        let name = entry.name().map_err(wrap)?.to_string();
         if !seen.insert(name.clone()) {
             return Err(invalid("Duplicate backup path"));
         }
@@ -328,6 +336,57 @@ impl Store {
         }
         Ok(PreparedBackup { _stage: stage, path: path.to_path_buf(), paths })
     }
+    pub fn merge_backup(&mut self, verified: VerifiedBackup) -> Result<MergeReport> {
+        let other = Store::open_reader(verified.dir.path())?;
+        let candidates: Vec<(String, String, bool, bool, String)> = {
+            let mut stmt = other.conn.prepare(
+                "SELECT id, content_hash, pinned, no_share, tags FROM sources WHERE hidden = 0 ORDER BY COALESCE(updated_at, captured_at)",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        let mut report = MergeReport::default();
+        for (id, hash, pinned, no_share, tags) in candidates {
+            let present: bool = self.conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sources WHERE id = ?1 OR content_hash = ?2)",
+                rusqlite::params![id, hash],
+                |r| r.get(0),
+            )?;
+            if present {
+                report.skipped += 1;
+                continue;
+            }
+            let mut pack = other.compose(std::slice::from_ref(&id))?;
+            for source in &mut pack.sources {
+                let web = source.origin.as_deref().is_some_and(|o| {
+                    let o = o.trim_start().to_ascii_lowercase();
+                    o.starts_with("https://") || o.starts_with("http://")
+                });
+                if !web {
+                    source.origin = None;
+                }
+            }
+            for a in &mut pack.attachments {
+                a.origin_path = None;
+                if let Some(bytes) = other.attachment_bytes(&a.sha256) {
+                    self.insert_attachment(a, &bytes)?;
+                    report.files += 1;
+                }
+            }
+            for merged in self.adopt_pack(&pack)? {
+                let patch = crate::SessionPatch {
+                    pinned: pinned.then_some(true),
+                    no_share: no_share.then_some(true),
+                    tags: serde_json::from_str::<Vec<String>>(&tags).ok().filter(|t| !t.is_empty()),
+                    ..Default::default()
+                };
+                self.update_session(&merged, &patch)?;
+                report.added += 1;
+            }
+        }
+        self.cache = Default::default();
+        Ok(report)
+    }
     pub fn restore_backup(&mut self, verified: VerifiedBackup) -> Result<BackupReport> {
         let blobs = verified.dir.path().join("attachments");
         let dest_blobs = self.root.join("attachments");
@@ -423,7 +482,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let library = dir.path().join("old");
         let store = Store::open(&library).unwrap();
-        store.conn.execute_batch("DROP TABLE manual_file_messages; PRAGMA user_version=6;").unwrap();
+        store
+            .conn
+            .execute_batch(
+                "DROP TABLE manual_file_messages; ALTER TABLE sources DROP COLUMN no_share; PRAGMA user_version=6;",
+            )
+            .unwrap();
         let path = dir.path().join("old.hbackup");
         store.create_backup(&path, "long test password").unwrap();
         let original_version: usize = store.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
