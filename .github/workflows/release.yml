@@ -5,9 +5,15 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      artifacts_run_id:
+        description: "Reuse build artifacts from this run id and only publish the release"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-${{ github.ref_name }}
@@ -41,6 +47,7 @@ jobs:
   build-desktop:
     name: Desktop (${{ matrix.os }})
     needs: [version]
+    if: ${{ !inputs.artifacts_run_id }}
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
     strategy:
@@ -159,7 +166,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          find target -path "*/bundle/*" -type f \( -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.exe" -o -name "*.msi" -o -name "*.app.tar.gz" -o -name "*.sig" \) -exec cp {} dist/ \;
+          find target -path "*/bundle/*" -type f \( -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.exe" -o -name "*.msi" -o -name "*.app.tar.gz" -o -name "*.sig" \) ! -name "linuxdeploy*" -exec cp {} dist/ \;
           for app_dir in target/*/release/bundle/macos/*.app target/release/bundle/macos/*.app; do
             if [ -d "$app_dir" ]; then
               base=$(basename "$app_dir")
@@ -178,6 +185,7 @@ jobs:
   build-extension:
     name: Browser Extensions
     needs: [version]
+    if: ${{ !inputs.artifacts_run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -232,10 +240,12 @@ jobs:
   release:
     name: Publish Release
     needs: [version, build-desktop, build-extension]
+    if: ${{ always() && needs.version.result == 'success' && (inputs.artifacts_run_id || (needs.build-desktop.result == 'success' && needs.build-extension.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -267,6 +277,12 @@ jobs:
           pattern: release-*
           path: release-assets
           merge-multiple: true
+          run-id: ${{ inputs.artifacts_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Drop bundler tooling from assets
+        shell: bash
+        run: find release-assets -maxdepth 1 -type f -name "linuxdeploy*" -delete
 
       - name: Compute checksums
         shell: bash
@@ -317,7 +333,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           mac_file=$(find release-assets -maxdepth 1 -type f -name "*.app.tar.gz" -print -quit)
-          linux_file=$(find release-assets -maxdepth 1 -type f -name "*.AppImage" -print -quit)
+          linux_file=$(find release-assets -maxdepth 1 -type f -name "*.AppImage" ! -name "linuxdeploy*" -print -quit)
           windows_file=$(find release-assets -maxdepth 1 -type f -name "*-setup.exe" -print -quit)
 
           for file in "$mac_file" "$linux_file" "$windows_file"; do
