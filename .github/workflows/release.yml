@@ -166,15 +166,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          find target -path "*/bundle/*" -type f \( -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.exe" -o -name "*.msi" -o -name "*.app.tar.gz" -o -name "*.sig" \) ! -name "linuxdeploy*" -exec cp {} dist/ \;
-          for app_dir in target/*/release/bundle/macos/*.app target/release/bundle/macos/*.app; do
-            if [ -d "$app_dir" ]; then
-              base=$(basename "$app_dir")
-              dir=$(dirname "$app_dir")
-              tar -czf "dist/Hopilo-${{ needs.version.outputs.version }}-${{ matrix.os }}.tar.gz" -C "$dir" "$base"
-              break
-            fi
-          done
+          find target -path "*/bundle/*" -type f \( -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.exe" -o -name "*.msi" -o -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" -o -name "*.AppImage.sig" -o -name "*-setup.exe.sig" \) ! -name "linuxdeploy*" -exec cp {} dist/ \;
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -315,7 +307,7 @@ jobs:
           ## Install
 
           1. Download the app package for your platform from the Assets below.
-             - **macOS**: \`Hopilo-${{ needs.version.outputs.version }}-macos.tar.gz\` or \`.dmg\`
+             - **macOS**: \`.dmg\`
              - **Linux**: \`.AppImage\` or \`.deb\`
              - **Windows**: \`.exe\` or \`.msi\`
           2. Download the browser extension:
